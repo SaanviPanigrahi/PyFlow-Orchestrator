@@ -25,6 +25,8 @@ A workflow orchestration platform designed to create, schedule, execute, and mon
 | CI/CD | GitHub Actions |
 
 ## Project Structure
+
+```text
 PyFlow-Orchestrator/
 |-- app/
 |   |-- api/
@@ -41,3 +43,4 @@ PyFlow-Orchestrator/
 |-- docker-compose.yml
 |-- requirements.txt
 |-- README.md
+```
