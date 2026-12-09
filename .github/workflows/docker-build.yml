@@ -42,3 +42,45 @@ jobs:
 
       - name: Build Docker images
         run: docker compose build
+
+      - name: Start PostgreSQL
+        run: docker compose up -d db
+
+      - name: Wait for PostgreSQL
+        run: |
+          for attempt in {1..30}; do
+            if docker compose exec -T db pg_isready -U "$DB_USER" -d "$DB_NAME"; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose logs db
+          exit 1
+
+      - name: Initialize database tables
+        run: docker compose run --rm backend python -m app.init_db
+
+      - name: Start backend
+        run: docker compose up -d backend
+
+      - name: Test backend health
+        run: |
+          for attempt in {1..30}; do
+            if curl -fsS http://localhost:8000/health; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose logs backend
+          exit 1
+
+      - name: Test backend database connection
+        run: |
+          docker compose exec -T backend python -c "from sqlalchemy import text; from app.database import engine; connection = engine.connect(); print('Database query result:', connection.execute(text('SELECT 1')).scalar()); connection.close()"
+
+      - name: Show running containers
+        run: docker compose ps
+
+      - name: Stop containers
+        if: always()
+        run: docker compose down -v
