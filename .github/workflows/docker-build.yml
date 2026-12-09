@@ -28,6 +28,15 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
+      - name: Create temporary CI environment file
+        run: |
+          printf '%s\n' \
+            'DB_USER=postgres' \
+            'DB_PASSWORD=github-actions-test-password' \
+            'DB_HOST=localhost' \
+            'DB_PORT=5432' \
+            'DB_NAME=pyflow_db' > .env
+
       - name: Validate Docker Compose
         run: docker compose config --quiet
 
