@@ -44,3 +44,22 @@ PyFlow-Orchestrator/
 |-- requirements.txt
 |-- README.md
 ```
+## Application Screenshots
+
+### Dashboard
+![Dashboard](screenshots/dashboard.png)
+
+### Workflow Management
+![Workflows](screenshots/workflows.png)
+
+### Execution History
+![Executions](screenshots/executions.png)
+
+### Workflow Scheduler
+![Scheduler](screenshots/scheduler.png)
+
+### Historical Backfill
+![Backfill](screenshots/backfill.png)
+
+### Execution Logs
+![Execution Logs](screenshots/execution-logs.png)
