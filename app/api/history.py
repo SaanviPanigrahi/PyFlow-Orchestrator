@@ -188,3 +188,38 @@ def get_run_logs(
         }
         for log in logs
     ]
+# --------------------------------------------------
+# GET RECENT WORKFLOW FAILURE ALERTS
+# --------------------------------------------------
+
+@router.get("/alerts/failures/")
+def get_failure_alerts(
+    db: Session = Depends(get_db),
+):
+    failures = (
+        db.query(
+            WorkflowRunModel,
+            Workflow.name.label("workflow_name"),
+        )
+        .join(
+            Workflow,
+            Workflow.id == WorkflowRunModel.workflow_id,
+        )
+        .filter(WorkflowRunModel.status == "FAILED")
+        .order_by(WorkflowRunModel.id.desc())
+        .limit(20)
+        .all()
+    )
+
+    return [
+        {
+            "run_id": run.run_id,
+            "workflow_id": run.workflow_id,
+            "workflow_name": workflow_name,
+            "status": run.status,
+            "error_message": run.error_message,
+            "started_at": run.started_at,
+            "finished_at": run.finished_at,
+        }
+        for run, workflow_name in failures
+    ]

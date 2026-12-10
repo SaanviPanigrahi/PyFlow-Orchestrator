@@ -791,3 +791,95 @@ tbody tr:last-child td {
     flex-direction: column;
   }
 }
+/* Gantt Chart */
+.gantt-section {
+  width: 100%;
+  padding: 10px 0;
+}
+
+.gantt-section h3 {
+  margin-bottom: 8px;
+}
+
+.gantt-section > p {
+  color: #777;
+  font-size: 13px;
+  margin-bottom: 22px;
+}
+
+.gantt-axis {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 110px 12px 180px;
+  font-size: 11px;
+  color: #777;
+}
+
+.gantt-row {
+  display: grid;
+  grid-template-columns: 160px minmax(100px, 1fr) 85px;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 18px;
+}
+
+.gantt-task-name {
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.gantt-track {
+  position: relative;
+  height: 22px;
+  background: #f0eff8;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.gantt-bar {
+  position: absolute;
+  top: 3px;
+  height: 16px;
+  min-width: 5px;
+  border-radius: 5px;
+}
+
+.gantt-duration {
+  font-size: 12px;
+  color: #666;
+  text-align: right;
+}
+
+.gantt-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-top: 20px;
+  font-size: 12px;
+}
+
+.gantt-legend span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gantt-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+@media (max-width: 650px) {
+  .gantt-row {
+    grid-template-columns: 95px minmax(80px, 1fr) 65px;
+    gap: 8px;
+  }
+
+  .gantt-axis {
+    margin-left: 103px;
+    margin-right: 73px;
+  }
+}

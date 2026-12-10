@@ -125,3 +125,7 @@ export function startBackfill(workflowId, startDate, endDate, allowRerun = false
 export function getBackfillHistory(workflowId) {
   return apiRequest(`/workflows/${workflowId}/backfill/history`)
 }
+// Get recent workflow failure alerts
+export function getFailureAlerts() {
+  return apiRequest('/workflows/alerts/failures/')
+}

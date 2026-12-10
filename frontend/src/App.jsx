@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState } from 'react'
 import './App.css'
 
 import {
+  getFailureAlerts,
   getWorkflowRuns,
   getRunTasks,
   getRunLogs,
@@ -23,6 +24,8 @@ function App() {
 
   const [runs, setRuns] = useState([])
   const [workflows, setWorkflows] = useState([])
+  const [failureAlerts, setFailureAlerts] = useState([])
+  const [alertError, setAlertError] = useState('')
 
   const [loading, setLoading] = useState(true)
   const [workflowLoading, setWorkflowLoading] = useState(true)
@@ -86,6 +89,12 @@ function App() {
   useEffect(() => {
     loadDashboard()
     loadWorkflows()
+    loadFailureAlerts()
+
+    // Refresh failure alerts every 15 seconds.
+    const alertInterval = setInterval(loadFailureAlerts, 15000)
+
+    return () => clearInterval(alertInterval)
   }, [])
 
   async function loadDashboard() {
@@ -94,14 +103,25 @@ function App() {
       setError('')
 
       const data = await getWorkflowRuns()
+
       setRuns(Array.isArray(data) ? data : [])
     } catch (err) {
-      setError(
-        'Could not load execution history. Check that FastAPI is running.'
-      )
       console.error(err)
+      setError(err.message || 'Could not load workflow executions.')
     } finally {
       setLoading(false)
+    }
+  }
+
+  async function loadFailureAlerts() {
+    try {
+      setAlertError('')
+
+      const data = await getFailureAlerts()
+      setFailureAlerts(Array.isArray(data) ? data : [])
+    } catch (err) {
+      setAlertError(err.message || 'Could not load failure alerts.')
+      console.error(err)
     }
   }
 
@@ -293,7 +313,8 @@ function App() {
       setBackfillHistoryLoading(false)
     }
   }
-    async function handleCreateWorkflow(event) {
+
+  async function handleCreateWorkflow(event) {
     event.preventDefault()
 
     if (!workflowName.trim()) {
@@ -322,8 +343,7 @@ function App() {
       setCreating(false)
     }
   }
-
-  async function openWorkflowTasks(workflow) {
+    async function openWorkflowTasks(workflow) {
     setSelectedWorkflow(workflow)
     setWorkflowTasks([])
     setTaskError('')
@@ -517,6 +537,143 @@ function App() {
     return 'status-pending'
   }
 
+  // Gantt chart for the selected workflow execution
+  function renderTaskGantt() {
+    const timelineTasks = tasks
+      .map(task => {
+        const start = task.started_at
+          ? new Date(task.started_at).getTime()
+          : NaN
+
+        const finish = task.finished_at
+          ? new Date(task.finished_at).getTime()
+          : NaN
+
+        return {
+          ...task,
+          timelineStart: start,
+          timelineFinish: finish,
+        }
+      })
+      .filter(
+        task =>
+          Number.isFinite(task.timelineStart) &&
+          Number.isFinite(task.timelineFinish) &&
+          task.timelineFinish >= task.timelineStart
+      )
+
+    if (timelineTasks.length === 0) {
+      return (
+        <div className="gantt-section">
+          <h3>Task Execution Timeline (Gantt Chart)</h3>
+          <p>
+            Timeline is unavailable because task start and finish
+            timestamps are missing.
+          </p>
+        </div>
+      )
+    }
+
+    const timelineStart = Math.min(
+      ...timelineTasks.map(task => task.timelineStart)
+    )
+
+    const timelineEnd = Math.max(
+      ...timelineTasks.map(task => task.timelineFinish)
+    )
+
+    const totalDuration = Math.max(timelineEnd - timelineStart, 1)
+
+    return (
+      <div className="gantt-section">
+        <h3>Task Execution Timeline (Gantt Chart)</h3>
+
+        <p>
+          Visual timeline of task execution for this workflow run.
+        </p>
+
+        <div className="gantt-axis">
+          <span>
+            {new Date(timelineStart).toLocaleTimeString()}
+          </span>
+          <span>
+            {new Date(timelineEnd).toLocaleTimeString()}
+          </span>
+        </div>
+
+        {timelineTasks.map((task, index) => {
+          const left =
+            ((task.timelineStart - timelineStart) / totalDuration) * 100
+
+          const width = Math.max(
+            ((task.timelineFinish - task.timelineStart) / totalDuration) * 100,
+            2
+          )
+
+          const status = String(task.status || '').toLowerCase()
+
+          const barColor =
+            status === 'success'
+              ? '#16a34a'
+              : status === 'failed'
+                ? '#ef4444'
+                : status === 'running'
+                  ? '#3b82f6'
+                  : '#8b5cf6'
+
+          const durationSeconds =
+            (task.timelineFinish - task.timelineStart) / 1000
+
+          return (
+            <div
+              className="gantt-row"
+              key={task.id || task.task_id || index}
+            >
+              <div className="gantt-task-name">
+                {task.task_name || task.task_id || `Task ${index + 1}`}
+              </div>
+
+              <div className="gantt-track">
+                <div
+                  className="gantt-bar"
+                  title={`${task.status || 'Unknown'} | ${durationSeconds.toFixed(2)} seconds`}
+                  style={{
+                    left: `${left}%`,
+                    width: `${width}%`,
+                    backgroundColor: barColor,
+                  }}
+                />
+              </div>
+
+              <div className="gantt-duration">
+                {durationSeconds.toFixed(2)} sec
+              </div>
+            </div>
+          )
+        })}
+
+        <div className="gantt-legend">
+          <span>
+            <i style={{ backgroundColor: '#16a34a' }} />
+            Success
+          </span>
+          <span>
+            <i style={{ backgroundColor: '#ef4444' }} />
+            Failed
+          </span>
+          <span>
+            <i style={{ backgroundColor: '#3b82f6' }} />
+            Running
+          </span>
+          <span>
+            <i style={{ backgroundColor: '#8b5cf6' }} />
+            Other
+          </span>
+        </div>
+      </div>
+    )
+  }
+
   function renderRunTable(actionLabel, view) {
     return (
       <div className="table-container">
@@ -562,8 +719,7 @@ function App() {
       </div>
     )
   }
-
-  function renderDashboard() {
+    function renderDashboard() {
     const successfulRuns = runs.filter(
       run => String(run.status).toLowerCase() === 'success'
     ).length
@@ -608,6 +764,78 @@ function App() {
           </div>
         </div>
 
+        {/* Recent Failure Alerts */}
+        <div className="content-card">
+          <div className="section-heading">
+            <div>
+              <h2>Recent Failure Alerts</h2>
+              <p>
+                Latest failed workflow executions. Automatically refreshes
+                every 15 seconds.
+              </p>
+            </div>
+
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={loadFailureAlerts}
+            >
+              Refresh Alerts
+            </button>
+          </div>
+
+          {alertError ? (
+            <p className="error-message">{alertError}</p>
+          ) : failureAlerts.length === 0 ? (
+            <p>No failed workflow executions found.</p>
+          ) : (
+            <div className="table-container">
+              <table>
+                <thead>
+                  <tr>
+                    <th>WORKFLOW</th>
+                    <th>RUN ID</th>
+                    <th>STATUS</th>
+                    <th>ERROR MESSAGE</th>
+                    <th>STARTED AT</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {failureAlerts.map((alert, index) => (
+                    <tr key={alert.run_id || index}>
+                      <td>
+                        {alert.workflow_name ||
+                          `Workflow #${alert.workflow_id}`}
+                      </td>
+
+                      <td title={alert.run_id}>
+                        {alert.run_id
+                          ? `${alert.run_id.slice(0, 8)}...`
+                          : '—'}
+                      </td>
+
+                      <td>
+                        <span className={getStatusClass(alert.status)}>
+                          {alert.status}
+                        </span>
+                      </td>
+
+                      <td>
+                        {alert.error_message ||
+                          'No error details available'}
+                      </td>
+
+                      <td>{formatDate(alert.started_at)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        {/* Recent Executions */}
         <div className="content-card">
           <div className="section-heading">
             <div>
@@ -710,19 +938,33 @@ function App() {
                   <tbody>
                     {tasks.map((task, index) => (
                       <tr key={task.id || index}>
-                        <td>{task.task_name || task.task_id || '—'}</td>
+                        <td>
+                          {task.task_name || task.task_id || '—'}
+                        </td>
+
                         <td>
                           <span className={getStatusClass(task.status)}>
                             {task.status}
                           </span>
                         </td>
-                        <td>{task.attempts ?? task.retry_count ?? 0}</td>
+
+                        <td>
+                          {task.attempts ?? task.retry_count ?? 0}
+                        </td>
+
                         <td>{formatDate(task.started_at)}</td>
                         <td>{formatDate(task.finished_at)}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
+              </div>
+            )}
+
+            {/* Gantt Chart */}
+            {!detailLoading && !detailError && tasks.length > 0 && (
+              <div className="content-card">
+                {renderTaskGantt()}
               </div>
             )}
           </div>
@@ -1185,7 +1427,6 @@ function App() {
 
     return (
       <section className="page-content">
-        {/* Historical Backfill Form */}
         <div className="content-card">
           <div className="section-heading">
             <div>
@@ -1270,7 +1511,6 @@ function App() {
           )}
         </div>
 
-        {/* Backfill History */}
         <div className="content-card">
           <div className="section-heading">
             <div>
@@ -1300,7 +1540,6 @@ function App() {
             <p>No backfill executions found for this workflow.</p>
           ) : (
             <>
-              {/* Summary Cards */}
               <div className="stats-grid backfill-stats-grid">
                 <div className="stat-card">
                   <p>Total Backfill Runs</p>
@@ -1329,7 +1568,6 @@ function App() {
                 </div>
               </div>
 
-              {/* History Table */}
               <div className="table-container">
                 <table>
                   <thead>
@@ -1373,23 +1611,19 @@ function App() {
                         <Fragment key={run.run_id || index}>
                           <tr>
                             <td>{run.execution_date || '—'}</td>
-
                             <td title={run.run_id || ''}>
                               {run.run_id
                                 ? `${run.run_id.slice(0, 8)}...`
                                 : '—'}
                             </td>
-
                             <td>
                               <span className={getStatusClass(run.status)}>
                                 {run.status || 'UNKNOWN'}
                               </span>
                             </td>
-
                             <td>{taskList.length}</td>
                             <td>{formatDate(run.started_at)}</td>
                             <td>{duration}</td>
-
                             <td>
                               <button
                                 type="button"
@@ -1405,18 +1639,15 @@ function App() {
                             </td>
                           </tr>
 
-                          {/* Expanded Task Details */}
                           {isExpanded && (
                             <tr>
                               <td colSpan="7">
                                 <div className="content-card">
                                   <h3>Task Execution Details</h3>
-
                                   <p>
                                     <strong>Execution Date:</strong>{' '}
                                     {run.execution_date}
                                   </p>
-
                                   <p>
                                     <strong>Full Run ID:</strong>{' '}
                                     {run.run_id}
@@ -1448,10 +1679,7 @@ function App() {
                                         <tbody>
                                           {taskList.map((task, taskIndex) => (
                                             <tr key={task.task_id || taskIndex}>
-                                              <td>
-                                                {task.task_id || '—'}
-                                              </td>
-
+                                              <td>{task.task_id || '—'}</td>
                                               <td>
                                                 <span
                                                   className={getStatusClass(
@@ -1461,19 +1689,13 @@ function App() {
                                                   {task.status || 'UNKNOWN'}
                                                 </span>
                                               </td>
-
-                                              <td>
-                                                {task.attempts ?? 0}
-                                              </td>
-
+                                              <td>{task.attempts ?? 0}</td>
                                               <td>
                                                 {formatDate(task.started_at)}
                                               </td>
-
                                               <td>
                                                 {formatDate(task.finished_at)}
                                               </td>
-
                                               <td>
                                                 {task.error_message || '—'}
                                               </td>
@@ -1500,7 +1722,6 @@ function App() {
     )
   }
 
-  // Execution Logs
   function renderLogs() {
     return (
       <section className="page-content">
@@ -1580,7 +1801,6 @@ function App() {
     )
   }
 
-  // Page titles
   const pageTitles = {
     dashboard: 'Dashboard',
     workflows: 'Workflows',
@@ -1590,7 +1810,6 @@ function App() {
     logs: 'Execution Logs',
   }
 
-  // Main application layout
   return (
     <div className="app-layout">
       <aside className="sidebar">
